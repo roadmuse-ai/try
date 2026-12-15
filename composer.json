@@ -1,0 +1,15 @@
+{
+  "name": "roadmuse-ai/site",
+  "description": "RoadMuse public company website",
+  "type": "project",
+  "require": {
+    "php": "^8.4",
+    "ext-mbstring": "*",
+    "aws/aws-sdk-php": "^3.0",
+    "bref/bref": "^3.0"
+  },
+  "config": {
+    "platform": { "php": "8.4.0" },
+    "sort-packages": true
+  }
+}

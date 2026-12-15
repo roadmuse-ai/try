@@ -1,2 +1,12 @@
 .DS_Store
 storage/*.jsonl
+/vendor/
+/node_modules/
+/.sst/
+/.cache/
+/build/
+/.env
+/.env.*
+!/.env.example
+__pycache__/
+*.pyc

@@ -1,0 +1,17 @@
+{
+  "name": "roadmuse-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "php scripts/build.php",
+    "lint": "php scripts/lint.php",
+    "typecheck:infra": "node .sst/platform/node_modules/typescript/bin/tsc --project tsconfig.json",
+    "test": "php tests/run.php && python3 tests/http_smoke.py",
+    "check": "npm run lint && npm test && npm run build",
+    "deploy:staging": "npm run build && sst deploy --stage staging",
+    "deploy:production": "npm run build && sst deploy --stage production"
+  },
+  "devDependencies": {
+    "sst": "4.15.2"
+  }
+}

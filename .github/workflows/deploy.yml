@@ -1,0 +1,73 @@
+name: Deploy website
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'lambda.php'
+      - 'sst.config.ts'
+      - 'tsconfig.json'
+      - 'composer.*'
+      - 'package*.json'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Deployment environment
+        type: choice
+        options: [staging, production]
+        default: staging
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.stage || 'staging' }}
+    concurrency:
+      group: website-${{ inputs.stage || 'staging' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SST_TELEMETRY_DISABLED: '1'
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+      SITE_CERTIFICATE_ARN: ${{ vars.SITE_CERTIFICATE_ARN }}
+      SITE_PUBLIC_URL: ${{ vars.SITE_PUBLIC_URL }}
+      SITE_APP_URL: ${{ vars.SITE_APP_URL }}
+      SITE_CONTACT_TO: ${{ vars.SITE_CONTACT_TO }}
+      SITE_CONTACT_FROM: ${{ vars.SITE_CONTACT_FROM }}
+      DEPLOY_STAGE: ${{ inputs.stage || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist --no-dev --optimize-autoloader
+      - run: npm ci
+      - run: npm run check
+      - run: npx sst install --stage ci --print-logs
+      - run: npm run typecheck:infra
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      - run: npx sst deploy --stage "$DEPLOY_STAGE" --print-logs
+      - name: Verify deployed website
+        run: python3 scripts/verify_deployment.py .sst/outputs.json
+      - name: Record deployment outputs
+        if: always()
+        run: |
+          if [ -f .sst/outputs.json ]; then
+            { echo '## Website deployment outputs'; echo '```json'; cat .sst/outputs.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
