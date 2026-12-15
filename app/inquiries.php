@@ -93,17 +93,15 @@ function inquiry_receive(array $post): array
 
 function inquiry_store(array $record): bool
 {
-    if (!is_dir(STORAGE_PATH) && !mkdir(STORAGE_PATH, 0755, true) && !is_dir(STORAGE_PATH)) {
-        return false;
-    }
-
     try {
-        $line = json_encode($record, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-    } catch (JsonException) {
+        $table = getenv('SITE_INQUIRIES_TABLE') ?: '';
+        (new InquiryRepository(STORAGE_PATH, $table !== '' ? site_dynamodb() : null, $table))->save($record);
+        return true;
+    } catch (Throwable $error) {
+        // Do not log messages, addresses, or SDK request/response bodies.
+        error_log('Inquiry storage failed: ' . $error::class);
         return false;
     }
-
-    return file_put_contents(STORAGE_PATH . '/inquiries.jsonl', $line, FILE_APPEND | LOCK_EX) !== false;
 }
 
 function inquiry_mail(array $record): void
@@ -118,10 +116,26 @@ function inquiry_mail(array $record): void
         $record['message'],
     ]);
 
-    $headers = [
-        'Content-Type: text/plain; charset=UTF-8',
-        'Reply-To: ' . $record['email'],
-    ];
-
-    @mail(CONTACT_TO, $subject, $body, implode("\r\n", $headers));
+    try {
+        if (CONTACT_FROM === '') {
+            throw new RuntimeException('SES sender is not configured.');
+        }
+        $ses = new Aws\Ses\SesClient([
+            'version' => 'latest',
+            'region' => getenv('AWS_REGION') ?: 'us-east-1',
+            'http' => ['connect_timeout' => 2, 'timeout' => 5],
+            'retries' => 1,
+        ]);
+        $ses->sendEmail([
+            'Source' => CONTACT_FROM,
+            'Destination' => ['ToAddresses' => [CONTACT_TO]],
+            'ReplyToAddresses' => [$record['email']],
+            'Message' => [
+                'Subject' => ['Charset' => 'UTF-8', 'Data' => $subject],
+                'Body' => ['Text' => ['Charset' => 'UTF-8', 'Data' => $body]],
+            ],
+        ]);
+    } catch (Throwable $error) {
+        error_log('Inquiry notification failed: ' . $error::class);
+    }
 }

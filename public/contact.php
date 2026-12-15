@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/bootstrap.php';
+site_start_session();
 
 $sent = isset($_GET['sent']) && $_GET['sent'] === '1';
 $errors = [];
