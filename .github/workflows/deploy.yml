@@ -43,7 +43,7 @@ jobs:
       SITE_CONTACT_FROM: ${{ vars.SITE_CONTACT_FROM }}
       DEPLOY_STAGE: ${{ inputs.stage || 'staging' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
